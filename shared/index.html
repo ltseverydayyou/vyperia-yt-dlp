@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Vyperia</title>
+<style>
+*{box-sizing:border-box}html{font:16px/1.45 "Segoe UI",Roboto,Arial,sans-serif;color-scheme:dark;background:#101012;color:#f5f5f6}
+body{max-width:640px;margin:auto;padding:22px clamp(15px,4vw,30px) 32px}
+header,.row,.tabs,button,.brand,footer,label.check{display:flex;align-items:center;gap:10px}
+header,.row,footer{justify-content:space-between}
+.brand{font-size:21px;font-weight:720;letter-spacing:-.65px}.mark{background:#e72337;border-radius:12px;padding:8px;width:39px;height:39px}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button,select,input{font:inherit;color:inherit;min-height:48px;border-radius:13px;border:1px solid #3a3a40;background:#242428;padding:9px 13px;min-width:0}
+button,select,summary{cursor:pointer}button{justify-content:center;font-size:15px;font-weight:600;transition:background .16s,transform .15s}
+button:hover{background:#38383e}button:active{transform:scale(.97)}:focus-visible{outline:2px solid #ff7781;outline-offset:2px}
+button:disabled,select:disabled{opacity:.55;cursor:default}
+.small{font-size:14px;min-height:38px;border-radius:11px;padding:6px 12px}
+h1{font-size:clamp(24px,6vw,32px);line-height:1.16;letter-spacing:-.7px;margin:26px 0 7px}
+p{margin:0;color:#b9b9c3;font-size:14px}
+section{margin-top:19px}input[type=text],select{width:100%;font-size:16px}
+input[type=text]{background:#19191c;flex:1}
+label,.label{display:block;color:#ccccd4;font-size:14px;font-weight:550;margin-bottom:7px}
+.check{margin:12px 0 0;cursor:pointer}input[type=checkbox]{min-height:0;width:20px;height:20px;margin:0;accent-color:#e72940}
+.tabs{background:#1c1c20;border-radius:15px;padding:4px;gap:4px}.tabs button{flex:1;background:transparent;border:none;min-height:43px;color:#bdbdc6}
+.tabs [aria-pressed=true]{background:#39393f;color:white;box-shadow:0 2px 6px #0003}.tabs [aria-pressed=true] svg{color:#ff6270}
+.grid{display:grid;grid-template-columns:1fr 1.18fr;gap:12px;margin:16px 0 9px}
+#folder{font-size:14px;overflow-wrap:anywhere;flex:1}#out{margin:19px 0 16px}
+#save{background:#df1d31;border:0;min-height:54px;width:100%;font-size:17px;border-radius:16px}
+#save:hover{background:#f32840}#save.stop{background:#343438}
+#status{margin-top:15px;font-size:15px;font-weight:550;overflow-wrap:anywhere}
+#track{height:6px;background:#303037;border-radius:5px;overflow:hidden;margin:11px 0 7px}#fill{height:100%;background:#ff4656;transition:width .25s}
+.busy{animation:wait 1.4s infinite ease-in-out}@keyframes wait{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+details{border-top:1px solid #2e2e33;margin:20px 0 6px;padding:15px 0}summary{font-size:14px;color:#c7c7cf}details p{margin:10px 0}
+footer{color:#94949e;font-size:12px}#title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[hidden]{display:none!important}.error{color:#ff949c}#cookies{width:100%}
+@media(max-width:365px){body{padding:14px 12px}.row{gap:6px}button,select{padding:8px}h1{font-size:23px}}
+</style></head>
+<body>
+<header><div class="brand"><svg class="mark" viewBox="0 0 24 24"><path d="M4 5l8 13 8-13M12 3v8M6 21h12"/></svg>Vyperia</div><button class="small" id="lang">Български</button></header>
+<h1 data-t="head"></h1><p data-t="sub"></p>
+<section><label for="url" data-t="link"></label>
+<div class="row"><input id="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://youtu.be/…"><button id="paste" data-t="paste"></button></div>
+<label class="check" id="playlist" hidden><input type="checkbox" id="all"><span data-t="all"></span></label></section>
+<section>
+<div class="tabs"><button id="audio"><svg viewBox="0 0 24 24"><path d="M9 17V6l12-3v12M9 10l12-3"/><ellipse cx="6" cy="17" rx="3" ry="3"/><ellipse cx="18" cy="15" rx="3" ry="3"/></svg><span data-t="audio"></span></button>
+<button id="video"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="M10 9l5 3-5 3z"/></svg><span data-t="video"></span></button></div>
+<div class="grid"><div><label for="format" data-t="format"></label><select id="format"></select></div>
+<div><label for="quality" data-t="quality"></label><select id="quality"></select></div></div>
+<p id="tip"></p></section>
+<div class="row" id="out"><div><div class="label" data-t="saveTo"></div><div id="folder"></div></div><button class="small" id="choose"></button></div>
+<button id="save"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span></span></button>
+<div id="progress" hidden role="status"><div id="status"></div><div id="track"><div id="fill"></div></div><p id="title"></p></div>
+<details id="more"><summary data-t="help"></summary><p data-t="explain"></p><button id="cookies"></button></details>
+<footer><span>Vyperia yt-dlp &nbsp; 1.0</span><span>yt-dlp 2026.12.12</span></footer>
+<script>
+const $=id=>document.getElementById(id), android=!!window.Vyperia;
+const words={
+head:['Download from YouTube','Сваляне от YouTube'],sub:['Paste a link or share it from YouTube.','Поставете линк или го споделете от YouTube.'],
+link:['YouTube link','Линк от YouTube'],paste:['Paste','Постави'],all:['Download the whole playlist','Свали целия плейлист'],
+audio:['Audio','Аудио'],video:['Video','Видео'],format:['Format','Формат'],quality:['Quality','Качество'],
+car:['MP3 works well on USB drives for car stereos.','MP3 е подходящ за USB флашка за колата.'],
+lossless:['Larger file. Quality is limited by the source.','По-голям файл. Качеството зависи от оригинала.'],
+sound:['Audio only, without video.','Само звук, без видео.'],movie:['Video with sound. Quality depends on the source.','Видео със звук. Качеството зависи от оригинала.'],
+best:['Best available','Най-добро'],original:['Original rate','Оригинална'],saveTo:['Save to','Запази в'],choose:['Change','Промени'],open:['Open','Отвори'],
+save:['Download','Свали'],stop:['Cancel','Отказ'],help:['Does YouTube require sign-in?','YouTube изисква вход?'],
+explain:['If needed, select your own YouTube cookies.txt in Netscape format. Only YouTube entries are used locally. Keep the file private. The selection clears when you close the app. Verification can still be required.','При нужда изберете собствен файл cookies.txt за YouTube във формат Netscape. Използват се само записи за YouTube на това устройство. Пазете файла в тайна. Изборът се изчиства при затваряне на приложението. Възможна е допълнителна проверка.'],
+cookies:['Select cookies.txt','Избери cookies.txt'],remove:['Forget selected file','Забрави избрания файл'],
+prepare:['Preparing…','Подготовка…'],download:['Downloading','Сваляне'],convert:['Converting','Преобразуване'],done:['Files saved','Запазени файлове'],
+cancel:['Cancelled','Отказано'],badlink:['Paste a YouTube video or playlist link.','Поставете линк към видео или плейлист от YouTube.'],
+badcookies:['No valid YouTube cookies found. Choose another file.','Няма валидни бисквитки за YouTube. Изберете друг файл.'],
+verify:['YouTube needs verification. Open YouTube to verify your account or select a fresh cookie file below.','YouTube изисква потвърждение. Потвърдете профила си в YouTube или изберете нов файл с бисквитки по-долу.'],
+denied:['YouTube declined the request. Try again later.','YouTube отказа заявката. Опитайте по-късно.'],
+network:['Check your internet connection.','Проверете интернет връзката.'],storage:['Cannot save. Check free space and folder access.','Записът е неуспешен. Проверете свободното място и достъпа до папката.'],
+silent:['This file has no audio.','Този файл няма звук.'],codec:['Conversion failed. Try another format.','Неуспешно преобразуване. Опитайте друг формат.'],
+unavailable:['Video or quality unavailable. Try Best available.','Видеото или качеството не е налично. Опитайте „Най-добро“.'],failed:['Could not finish. Please try again.','Операцията е неуспешна. Опитайте отново.']
+};
+let bg=0,mode='audio',busy=false,folder='',cookie=false,last={},lock=false;
+const t=k=>(words[k]||words.failed)[bg];
+async function call(action,data={}){
+ let msg=JSON.stringify({action,...data});
+ return JSON.parse(android?Vyperia.call(msg):await window.pywebview.api.call(msg));
+}
+function options(id,values,value){
+ $(id).replaceChildren(...values.map(([key,label])=>new Option(label,key)));
+ if(values.some(([key])=>key===value))$(id).value=value;
+}
+function formats(keep){
+ let audio=mode==='audio';
+ for(let id of ['audio','video'])$(id).setAttribute('aria-pressed',mode===id);
+ let list=audio?['MP3','M4A','AAC','OGG','OPUS','FLAC','WAV']:['MP4','WebM','MKV'];
+ options('format',list.map(f=>[f.toLowerCase(),f]),keep?$('format').value:'');quality(keep);
+}
+function quality(keep){
+ let fixed=['flac','wav'].includes($('format').value), audio=mode==='audio';
+ let list=fixed?[['0',t('original')]]:audio?['320','256','192','128'].map(n=>[n,n+' kbps']):
+ [['best',t('best')],...['2160','1440','1080','720','480','360'].map(n=>[n,'≤ '+n+'p'])];
+ options('quality',list,keep?$('quality').value:audio?'320':'1080');
+ $('quality').disabled=fixed||busy;
+ $('tip').textContent=t(!audio?'movie':fixed?'lossless':$('format').value==='mp3'?'car':'sound');
+}
+function render(){
+ document.documentElement.lang=bg?'bg':'en';
+ document.querySelectorAll('[data-t]').forEach(n=>n.textContent=t(n.dataset.t));
+ $('lang').textContent=bg?'English':'Български';$('choose').textContent=t(android?'open':'choose');
+ $('folder').textContent=folder;$('cookies').textContent=t(cookie?'remove':'cookies');
+ $('save').lastElementChild.textContent=t(busy?'stop':'save');$('save').classList.toggle('stop',busy);
+ $('save').firstElementChild.hidden=busy;
+ for(let id of ['audio','video','format','paste','url','cookies','choose'])$(id).disabled=busy;
+ formats(true);playlist(false);progress(last);
+}
+function playlist(reset){
+ let v=$('url').value,pure=/\/playlist\?|\/embed\/videoseries|\/watch\?list=[^&]+$/.test(v);
+ $('playlist').hidden=!/[?&]list=/.test(v);$('all').disabled=pure||busy;
+ if(reset||pure)$('all').checked=pure;
+}
+function progress(d){
+ last=d;$('progress').hidden=!d.state;if(!d.state)return;
+ let active=['prepare','download','convert'].includes(d.state),pct=d.percent??-1;
+ let label=t(d.state);
+ if(d.index)label=d.index+(d.total?' / '+d.total:'')+' · '+label;
+ if(active&&pct>=0)label+=' '+pct+'%';
+ if(d.saved)label+=(d.state==='done'?'':' · '+t('done'))+' '+d.saved;
+ $('status').textContent=label;$('status').className=active||['cancel','done'].includes(d.state)?'':'error';
+ $('title').textContent=d.title||'';$('track').hidden=!active&&d.state!=='done';
+ $('fill').style.width=(pct<0?30:pct)+'%';$('fill').className=pct<0?'busy':'';
+ if(['verify','badcookies'].includes(d.state))$('more').open=true;
+}
+function link(v){$('url').value=v;playlist(true)}
+async function poll(){
+ if(lock)return;lock=true;
+ try{
+ let d=await call('status');
+ if(d.url)link(d.url);
+ let changed=d.busy!==busy||d.folder!==folder||cookie!==d.cookie;
+ busy=d.busy;folder=d.folder;cookie=d.cookie;if(changed)render();
+ if(d.event)progress(d.event);
+ }finally{lock=false}
+}
+$('url').oninput=()=>playlist(true);
+$('lang').onclick=()=>{bg=1-bg;render();call('lang',{bg})};
+$('format').onchange=()=>quality(false);
+for(let id of ['audio','video'])$(id).onclick=()=>{if(mode!==id){mode=id;formats(false)}};
+$('paste').onclick=async()=>link((await call('paste')).text||'');
+$('choose').onclick=()=>call('choose');$('cookies').onclick=()=>call('cookies');
+$('save').onclick=async()=>{
+ if(busy){await call('cancel');return}
+ if(!$('url').value.trim()){progress({state:'badlink'});$('url').focus();return}
+ busy=true;progress({state:'prepare'});render();
+ try{await call('start',{url:$('url').value,format:$('format').value,quality:$('quality').value,all:$('all').checked,bg})}
+ catch{busy=false;progress({state:'failed'});render()}
+ await poll();
+};
+async function init(){
+ bg=(await call('init')).bg; render();await poll();setInterval(poll,400)
+}
+if(android)init();else window.addEventListener('pywebviewready',init);
+</script></body></html>

@@ -1,0 +1,12 @@
+.codex/
+__pycache__/
+*.apk
+*.idsig
+*.txt
+*.log
+*.p12
+*.zip
+dist/
+build/
+*.so
+.env
