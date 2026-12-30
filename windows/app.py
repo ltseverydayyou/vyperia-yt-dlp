@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 import webview
 
@@ -13,6 +14,11 @@ BASE = Path(__file__).resolve().parent
 DATA = Path(os.environ["LOCALAPPDATA"]) / "VyperiaYtDlp"
 DATA.mkdir(parents=True, exist_ok=True)
 LANG = DATA / "language"
+STAMP = DATA / "last-check"
+SETTINGS = DATA / "settings.json"
+DEFAULT = Path.home() / "Downloads" / "Vyperia"
+sys.path.insert(0,str(BASE))
+import updates
 
 
 def save(src, folder, name):
@@ -57,32 +63,118 @@ def paste():
         user.CloseClipboard()
 
 
+class Update:
+    def __init__(self):
+        self.state = {"state":"idle"}
+        self.item = None
+        self.stop = threading.Event()
+        self.lock = threading.Lock()
+        self.folder = None
+
+    def action(self, action):
+        with self.lock:
+            current = self.state["state"]
+            if action == "updateCancel":
+                if current == "getting":
+                    self.stop.set()
+                return
+            if current in ("checking", "getting", "installing"):
+                return
+            if action == "autoCheck":
+                if current != "idle" or (STAMP.exists() and time.time() - STAMP.stat().st_mtime < 43200):
+                    return
+            elif action == "updateDownload":
+                if current != "available":
+                    return
+            elif action == "updateInstall":
+                if current != "ready":
+                    return
+            elif action != "checkUpdate":
+                return
+            self.stop.clear()
+            stage = {"updateDownload":"getting", "updateInstall":"installing"}.get(action,"checking")
+            self.state = dict(state=stage)
+            threading.Thread(target=self._run, args=(stage,), daemon=stage=="checking").start()
+
+    def _run(self, action):
+        try:
+            if action == "checking":
+                self.item = updates.check("windows")
+                STAMP.touch()
+                if self.item:
+                    self.state = dict(state="available", **self.item)
+                else:
+                    self.state = dict(state="current")
+                return
+            if action == "getting":
+                self.folder = tempfile.TemporaryDirectory(dir=DATA)
+                archive = Path(self.folder.name)/updates.FILES["windows"]
+                def progress(n):
+                    self.state = dict(state="getting",percent=n)
+                updates.download(self.item, archive, progress, self.stop.is_set)
+                self.state = dict(state="ready", **self.item)
+                return
+            archive = Path(self.folder.name)/updates.FILES["windows"]
+            updates.install_windows(archive, self.item["digest"], Path(sys.executable),
+                                    lambda exe: subprocess.Popen([str(exe)],cwd=exe.parent))
+            self.folder.cleanup()
+            window.destroy()
+        except InterruptedError:
+            self.state = dict(state="available", **self.item)
+        except Exception:
+            self.state = dict(state="updateError")
+
+
 class App:
     def __init__(self):
-        self.folder = Path.home() / "Downloads" / "Vyperia"
+        self.update = Update()
+        try:
+            self.settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
+            if not isinstance(self.settings, dict):
+                self.settings = {}
+        except (OSError,ValueError):
+            self.settings = {}
+        folder = Path(self.settings.get("folder") or DEFAULT)
+        self.folder = folder if folder.is_absolute() and folder.is_dir() else DEFAULT
         self.cookie = None
         self.busy = self.cancelled = False
         self.proc = self.thread = self.event = None
         self.lock = threading.Lock()
+
+    def _save(self):
+        with self.lock:
+            self.settings["folder"] = str(self.folder)
+            tmp = SETTINGS.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.settings), encoding="utf-8")
+            tmp.replace(SETTINGS)
 
     def call(self, raw):
         data = json.loads(raw)
         action = data.pop("action")
         result = {}
         if action == "init":
+            result["prefs"] = self.settings
             result["bg"] = int(LANG.read_text() == "1" if LANG.exists() else
                                ctypes.windll.kernel32.GetUserDefaultUILanguage() == 1026)
+        elif action == "prefs":
+            self.settings.update({k:data[k] for k in ("mode","audio","video","all")})
+            self._save()
         elif action == "lang":
             LANG.write_text(str(int(bool(data["bg"]))))
         elif action == "paste":
             result["text"] = paste()
         elif action == "status":
             result = dict(folder=str(self.folder), cookie=bool(self.cookie),
-                          busy=self.busy, event=self.event)
+                          busy=self.busy, event=self.event, update=self.update.state)
+        elif action in ("autoCheck", "checkUpdate", "updateDownload", "updateCancel", "updateInstall"):
+            with self.lock:
+                if action != "updateInstall" or not self.busy:
+                    self.update.action(action)
         elif action == "choose" and not self.busy:
             selected = window.create_file_dialog(webview.FileDialog.FOLDER)
             if selected:
                 self.folder = Path(selected[0])
+                self._save()
         elif action == "cookies" and not self.busy:
             if self.cookie:
                 self.cookie = None
@@ -92,7 +184,7 @@ class App:
                     self.cookie = selected[0]
         elif action == "start":
             with self.lock:
-                if not self.busy:
+                if not self.busy and self.update.state["state"]!="installing":
                     self.busy, self.cancelled = True, False
                     self.event = {"state": "prepare"}
                     data["cookies"] = self.cookie
@@ -114,7 +206,7 @@ class App:
         try:
             with tempfile.TemporaryDirectory(dir=DATA) as d:
                 env = dict(os.environ, VYP_ENGINE=str(BASE/"yt-dlp"), VYP_TOOLS=str(BASE/"bin"))
-                with subprocess.Popen([sys.executable, "-I", "-u", str(BASE/"worker.py")],
+                with subprocess.Popen([sys.executable, "--worker"],
                         cwd=d, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                         stderr=subprocess.DEVNULL, encoding="utf-8",
                         creationflags=subprocess.CREATE_NO_WINDOW) as p:
@@ -154,10 +246,10 @@ if __name__ == "__main__":
                                    width=640, height=830, min_size=(410, 550), js_api=app,
                                    background_color="#101012", text_select=True)
     window.events.closed += app._cancel
+    window.events.closed += app.update.stop.set
     verify = "--check" in sys.argv
     if verify:
         def check():
-            import time
             try:
                 from System import IntPtr
                 from System.Drawing import Icon
@@ -186,7 +278,7 @@ if __name__ == "__main__":
                         bitmap.Dispose()
                         icon.Dispose()
 
-                verify_icon("Launcher", Icon.ExtractAssociatedIcon(str(BASE.parent/"Vyperia.exe")))
+                verify_icon("Launcher", Icon.ExtractAssociatedIcon(sys.executable))
                 send = ctypes.windll.user32.SendMessageW
                 send.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
                 send.restype = ctypes.c_ssize_t
@@ -196,7 +288,11 @@ if __name__ == "__main__":
                     if not handle:
                         raise RuntimeError(f"Missing {name}")
                     verify_icon(name, Icon.FromHandle(IntPtr(handle)))
-                (BASE/"ui-pass").touch()
+                pid = wintypes.DWORD()
+                ctypes.windll.user32.GetWindowThreadProcessId(wintypes.HWND(hwnd), ctypes.byref(pid))
+                assert pid.value == os.getpid() and Path(sys.executable).name == "Vyperia.exe"
+                print("Verified Vyperia.exe owns the UI, PID",pid.value,flush=True)
+                Path("ui-pass").touch()
             finally:
                 window.destroy()
 

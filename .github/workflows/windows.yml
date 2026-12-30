@@ -1,11 +1,6 @@
 name: Windows
 on:
   workflow_dispatch:
-    inputs:
-      release:
-        description: Optional Windows draft release tag
-        type: string
-        required: false
   push:
     branches: [main]
     paths: ['shared/**', 'windows/**', '.github/workflows/windows.yml', 'tests/**']
@@ -25,23 +20,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Windows-x64
-          path: Vyperia-Windows-x64.zip
-  attach:
-    needs: portable
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release != ''
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: Windows-x64
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE: ${{ inputs.release }}
-        run: |
-          set -euo pipefail
-          [[ "$RELEASE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-windows$ ]]
-          test "$(gh release view "$RELEASE" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
-          test "$(gh release view "$RELEASE" -R "$GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
-          gh release upload "$RELEASE" Vyperia-Windows-x64.zip -R "$GITHUB_REPOSITORY"
+          compression-level: 0
+          path: |
+            Vyperia.exe
+            Vyperia-Windows-x64.zip

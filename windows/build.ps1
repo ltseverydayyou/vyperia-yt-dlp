@@ -14,24 +14,39 @@ Expand-Archive deno.zip "$r\bin"
 Copy-Item ff\*\bin\ffmpeg.exe,ff\*\bin\ffprobe.exe "$r\bin"
 Copy-Item ff\*\LICENSE* "$r\bin"
 $py = python -c "import sys;print(sys.base_prefix)"
-Copy-Item "$py\python*.exe","$py\*.dll","$py\LICENSE.txt","$py\DLLs" $r -Recurse
+Copy-Item "$py\*.dll","$py\LICENSE.txt","$py\DLLs" $r -Recurse
 robocopy "$py\Lib" "$r\Lib" /E /NFL /NDL /NJH /NJS /XD site-packages test tests idlelib __pycache__ ensurepip | Out-Null
 if ($LASTEXITCODE -gt 7) { throw 'Copy failed' }
 python -m pip install --target "$r\Lib\site-packages" --no-compile "pywebview==6.2.1"
 if ($LASTEXITCODE) { throw 'Dependencies failed' }
-Copy-Item shared\worker.py,shared\index.html,windows\app.py,windows\Vyperia.ico $r
-$html = [IO.File]::ReadAllText("$r\index.html").Replace('Vyperia yt-dlp &nbsp; 1.0</span>', 'Vyperia yt-dlp &nbsp; 1.0.1</span>')
-[IO.File]::WriteAllText("$r\index.html", $html)
-Copy-Item README.md $root
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /win32icon:windows\Vyperia.ico "/out:$root\Vyperia.exe" windows\Launcher.cs
-if ($LASTEXITCODE) { throw 'Launcher failed' }
+Copy-Item shared\updates.py,shared\worker.py,shared\index.html,windows\app.py,windows\Vyperia.ico $r
+@("Lib", "DLLs", "Lib\site-packages", ".", "import site") | Set-Content "$r\python312._pth" -Encoding ascii
 $env:VYP_TOOLS = "$r\bin"
-& "$r\python.exe" -I tests\check.py
+python -I tests\check_updates.py
+if ($LASTEXITCODE) { throw 'Update checks failed' }
+python -I tests\check.py
 if ($LASTEXITCODE) { throw 'Codec checks failed' }
-& "$r\python.exe" -I -c "import sys;sys.path.insert(0,r'$r\yt-dlp');import yt_dlp,yt_dlp_ejs,webview; print(yt_dlp.version.__version__)"
-if ($LASTEXITCODE) { throw 'Engine failed' }
-& "$r\python.exe" -I "$r\app.py" --check
-if (!(Test-Path "$r\ui-pass")) { throw 'UI did not initialize' }
-Remove-Item "$r\ui-pass"
-7z a -tzip Vyperia-Windows-x64.zip "$root" -mx=5 | Out-Null
+Push-Location $r
+7z a -tzip "$root\runtime.zip" .\* -mx=5 | Out-Null
+if ($LASTEXITCODE) { throw 'Runtime archive failed' }
+Pop-Location
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /win32icon:windows\Vyperia.ico /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll "/resource:$root\runtime.zip,runtime.zip" "/out:$PWD\Vyperia.exe" windows\Launcher.cs
+if ($LASTEXITCODE) { throw 'Launcher failed' }
+$dir = "$PWD\Standalone test"
+New-Item -ItemType Directory -Force $dir | Out-Null
+Copy-Item Vyperia.exe $dir
+Push-Location $dir
+function Test-Standalone {
+    $job = Start-Process -FilePath "$dir\Vyperia.exe" -ArgumentList '--check' -RedirectStandardOutput "$dir\out.log" -RedirectStandardError "$dir\err.log" -PassThru
+    if (!$job.WaitForExit(90000)) { $job.Kill(); throw 'Window startup timed out' }
+    Get-Content out.log,err.log
+    if ($job.ExitCode -or !(Test-Path ui-pass)) { throw 'Window or icon check failed' }
+}
+Test-Standalone
+'{"url":"bad","format":"mp3","quality":"320"}' | Set-Content input.json -Encoding ascii
+$job = Start-Process -FilePath "$dir\Vyperia.exe" -ArgumentList '--worker' -RedirectStandardInput input.json -RedirectStandardOutput worker.log -RedirectStandardError errors.log -Wait -PassThru
+Get-Content worker.log,errors.log
+if ((Get-Content worker.log -Raw | ConvertFrom-Json).state -ne 'badlink') { throw 'Worker failed' }
+Pop-Location
+7z a -tzip Vyperia-Windows-x64.zip Vyperia.exe README.md -mx=0 | Out-Null
 if ($LASTEXITCODE) { throw 'Archive failed' }
