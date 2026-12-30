@@ -39,7 +39,9 @@ with tempfile.TemporaryDirectory() as d:
         w.convert(fixture, dest, fmt, "320", lambda *_: None)
         streams, seconds = w.probe(dest)
         assert set(streams) == ({"audio", "video"} if fmt in w.VIDEO else {"audio"})
-        assert 1.3 < seconds < 1.8
+        pcm = subprocess.check_output([w.tool("ffmpeg"), "-loglevel", "error", "-i", str(dest),
+                                       "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"])
+        assert 1.3 < len(pcm)/16000 < 1.8 and any(pcm), (fmt, len(pcm), seconds)
         print(fmt, streams["audio"]["codec_name"], "OK")
     silent = p/"silent.mp4"
     subprocess.run([w.tool("ffmpeg"), "-loglevel","error","-i",str(fixture),"-an","-c:v","copy",str(silent)],check=True)

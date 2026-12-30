@@ -17,7 +17,7 @@ $py = python -c "import sys;print(sys.base_prefix)"
 Copy-Item "$py\python*.exe","$py\*.dll","$py\LICENSE.txt","$py\DLLs" $r -Recurse
 robocopy "$py\Lib" "$r\Lib" /E /NFL /NDL /NJH /NJS /XD site-packages test tests idlelib __pycache__ ensurepip | Out-Null
 if ($LASTEXITCODE -gt 7) { throw 'Copy failed' }
-python -m pip install --target "$r\Lib\site-packages" --no-compile "pywebview>=6,<7"
+python -m pip install --target "$r\Lib\site-packages" --no-compile "pywebview==6.2.1"
 if ($LASTEXITCODE) { throw 'Dependencies failed' }
 Copy-Item shared\worker.py,shared\index.html,windows\app.py $r
 Copy-Item README.md $root

@@ -104,7 +104,7 @@ function render(){
  $('lang').textContent=bg?'English':'Български';$('choose').textContent=t(android?'open':'choose');
  $('folder').textContent=folder;$('cookies').textContent=t(cookie?'remove':'cookies');
  $('save').lastElementChild.textContent=t(busy?'stop':'save');$('save').classList.toggle('stop',busy);
- $('save').firstElementChild.hidden=busy;
+ $('save').firstElementChild.style.display=busy?"none":"";
  for(let id of ['audio','video','format','paste','url','cookies','choose'])$(id).disabled=busy;
  formats(true);playlist(false);progress(last);
 }

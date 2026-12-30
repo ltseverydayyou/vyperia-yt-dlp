@@ -232,6 +232,8 @@ def run(cfg):
 
 
 if __name__ == "__main__":
+    if os.name == "posix":
+        os.setsid()
     try:
         run(json.loads(sys.stdin.readline()))
     except Failure as exc:
