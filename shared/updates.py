@@ -37,7 +37,8 @@ def select(releases, platform):
                     or not re.fullmatch("sha256:[a-f0-9]{64}", asset.get("digest") or "")):
                 raise ValueError()
             found = True
-            label = re.fullmatch(r"Build (\d+)", asset.get("label") or "", re.I)
+            text = asset.get("label") or ""
+            label = re.fullmatch(r"Build (\d+)", text, re.I) or re.search(r" \(Build (\d+)\)$", text, re.I)
             build = int(label[1]) if label else 1
             if (version, build) > best:
                 best = (version, build)

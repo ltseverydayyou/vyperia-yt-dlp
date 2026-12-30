@@ -32,6 +32,14 @@ for platform in u.FILES:
     assert u.select([current,nxt], platform)["tag"]=="v1.1.0"
     item = u.select([current,release(platform)],platform)
     assert item["build"]==3
+    title = "Android ARM64 - APK" if platform == "android" else "Windows x64 - Standalone EXE"
+    named = release(platform)
+    named["assets"][0]["label"] = f"{title} (Build {u.BUILD+1})"
+    assert u.select([named],platform)["build"] == u.BUILD+1
+    named["assets"][0]["label"] = f"{title} (Build {u.BUILD})"
+    assert u.select([named],platform) is None
+    named["assets"][0]["label"] = f"{title} (Build 999) preview"
+    assert u.select([named],platform) is None
     nxt["assets"][0]["browser_download_url"]="https://example.org/fake"
     fails(lambda:u.select([nxt],platform))
     with tempfile.TemporaryDirectory() as folder:

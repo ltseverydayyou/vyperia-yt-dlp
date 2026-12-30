@@ -42,7 +42,7 @@ MP3, AAC, M4A, Ogg Vorbis, Opus, FLAC, WAV, MP4, WebM and MKV. Converting to FLA
 - Windows — see .github/workflows/windows.yml and windows/build.ps1. The workflow tests all formats using synthetic media, checks the embedded engine and starts the webview. The EXE owns its window and runs the media worker in a separate background instance of the same executable.
 - Shared worker — set VYP_TOOLS to the directory containing FFmpeg and ffprobe and run python tests/check.py. Input to the worker is one JSON request on stdin. The host acknowledges each verified output before the worker removes temporary data.
 
-- Same-tag updates use a GitHub asset label of the form Build N for Vyperia.exe and Vyperia-Android-arm64.apk. Increment BUILD in shared/updates.py and the APK version code together for replacements. Keep the public release version, footer and build labels consistent. The Windows workflow only replaces published downloads on explicit manual dispatch with publish enabled.
+- Use descriptive release labels such as Android ARM64 - APK (Build N) and Windows x64 - Standalone EXE (Build N). The updater also reads legacy Build N labels. The original build 2 clients only read bare Build N labels for same-tag updates. Use a newer stable tag to reach those clients automatically with descriptive labels. Increment BUILD in shared/updates.py and the APK version code together for replacements. Keep the public release version, footer and build labels consistent. The Windows workflow only replaces published downloads on explicit manual dispatch with publish enabled.
 
 ## Components
 
