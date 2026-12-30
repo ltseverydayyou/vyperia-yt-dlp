@@ -13,9 +13,9 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/gen" "$tmp/classes" "$tmp/dex"
 python "$repo/android/assets.py" "$tmp"
-cp "$repo/shared/"{index.html,worker.py} "$tmp/assets/"
+cp "$repo/shared/"{index.html,worker.py,updates.py} "$tmp/assets/"
 aapt2 compile --dir "$repo/android/res" -o "$tmp/res.zip"
-aapt2 link -I "$cache/android.jar" --manifest "$repo/android/AndroidManifest.xml" --min-sdk-version 29 --target-sdk-version 35 --version-code 1 --version-name 1.0 -A "$tmp/assets" --java "$tmp/gen" -o "$tmp/base.apk" -R "$tmp/res.zip"
+aapt2 link -I "$cache/android.jar" --manifest "$repo/android/AndroidManifest.xml" --min-sdk-version 29 --target-sdk-version 35 --version-code 2 --version-name 1.0 -A "$tmp/assets" --java "$tmp/gen" -o "$tmp/base.apk" -R "$tmp/res.zip"
 find "$repo/android/src" "$tmp/gen" -name '*.java' -print0 | xargs -0 javac --release 17 -encoding UTF-8 -cp "$cache/android.jar" -d "$tmp/classes"
 jar cf "$tmp/classes.jar" -C "$tmp/classes" .
 java -cp "$cache/r8.jar" com.android.tools.r8.D8 --release --min-api 29 --lib "$cache/android.jar" --output "$tmp/dex" "$tmp/classes.jar"

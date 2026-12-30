@@ -8,7 +8,8 @@ import java.util.regex.*;
 
 public final class Engine {
  final File bin,root,python,ffmpeg,ytdlp;
- public Engine(Context c)throws IOException{
+ static synchronized Engine open(Context c) throws IOException { return new Engine(c); }
+ private Engine(Context c)throws IOException{
   bin=new File(c.getApplicationInfo().nativeLibraryDir);root=new File(c.getNoBackupFilesDir(),"engine-20261212-r2");python=new File(root,"python");ffmpeg=new File(root,"ffmpeg");ytdlp=new File(root,"yt-dlp");
   if(!root.mkdirs()&&!root.isDirectory())throw new IOException("Storage unavailable");
   unpack(new File(bin,"libpython.zip.so"),python,c.getAssets().open("python.links"));unpack(new File(bin,"libffmpeg.zip.so"),ffmpeg,c.getAssets().open("ffmpeg.links"));

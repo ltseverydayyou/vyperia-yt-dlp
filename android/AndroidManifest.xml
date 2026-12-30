@@ -3,6 +3,7 @@
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
 <application android:label="Vyperia yt-dlp" android:icon="@drawable/ic_launcher" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false" android:extractNativeLibs="true">
 <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden|uiMode" android:launchMode="singleTop">
 <intent-filter>
@@ -26,6 +27,7 @@
 <data android:host="youtube.com"/>
 </intent-filter>
 </activity>
+<provider android:name=".UpdateProvider" android:authorities="com.vyperia.ytdlp.update" android:exported="false" android:grantUriPermissions="true"/>
 <service android:name=".MediaJob" android:exported="false" android:foregroundServiceType="dataSync"/>
 </application>
 </manifest>

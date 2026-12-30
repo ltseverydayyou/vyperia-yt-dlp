@@ -84,7 +84,7 @@ public class MediaJob extends Service {
                 }
                 cfg.put("cookies",file.getPath());
             }
-            Engine engine=new Engine(this);
+            Engine engine=Engine.open(this);
             if(cancelled)return;
             Process p=engine.worker(this,dir).start();
             process=p;

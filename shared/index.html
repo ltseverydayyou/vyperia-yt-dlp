@@ -34,6 +34,11 @@ details{border-top:1px solid #2e2e33;margin:20px 0 6px;padding:15px 0}summary{fo
 footer{color:#94949e;font-size:12px}#title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [hidden]{display:none!important}.error{color:#ff949c}#cookies{width:100%}
 @media(max-width:365px){body{padding:14px 12px}.row{gap:6px}button,select{padding:8px}h1{font-size:23px}}
+footer{flex-wrap:wrap;gap:8px}#checkUpdate{font-size:13px;padding:5px 10px}
+dialog{background:#1b1b20;color:#fff;border:1px solid #414149;padding:22px;border-radius:20px;width:min(92vw,400px);box-shadow:0 20px 70px #0006}
+dialog::backdrop{background:#0009}dialog h2{margin:0 0 8px;font-size:21px}
+dialog .row{margin-top:20px;justify-content:flex-end;flex-wrap:wrap}#updateOk{background:#df1d31;border:0}
+#updateBar{width:100%;margin-top:14px;accent-color:#e72337}
 </style></head>
 <body>
 <header><div class="brand"><svg class="mark" viewBox="0 0 24 24"><path d="M4 5l8 13 8-13M12 3v8M6 21h12"/></svg>Vyperia</div><button class="small" id="lang">Български</button></header>
@@ -51,10 +56,25 @@ footer{color:#94949e;font-size:12px}#title{overflow:hidden;text-overflow:ellipsi
 <button id="save"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span></span></button>
 <div id="progress" hidden role="status"><div id="status"></div><div id="track"><div id="fill"></div></div><p id="title"></p></div>
 <details id="more"><summary data-t="help"></summary><p data-t="explain"></p><button id="cookies"></button></details>
-<footer><span>Vyperia yt-dlp &nbsp; 1.0</span><span>yt-dlp 2026.12.12</span></footer>
+<footer><span>Vyperia yt-dlp &nbsp; 1.0</span><button id="checkUpdate" class="small" data-t="updates"></button></footer>
+<dialog id="updater" aria-labelledby="updateTitle">
+<h2 id="updateTitle"></h2><p id="updateText"></p><progress id="updateBar" max="100"></progress>
+<div class="row"><button id="updateLater"></button><button id="updateOk"></button></div>
+</dialog>
 <script>
 const $=id=>document.getElementById(id), android=!!window.Vyperia;
 const words={
+updates:['Check for updates','Провери за обновления'],checking:['Checking for updates…','Проверка за обновления…'],
+current:['You’re up to date','Използвате последната версия'],available:['Update available','Има обновление'],
+getting:['Downloading update','Сваляне на обновлението'],ready:['Update verified','Обновлението е проверено'],
+updateError:['Update failed','Неуспешно обновяване'],installing:['Installing…','Инсталиране…'],
+retryHint:['Check your connection, disk space and folder permissions, then try again.','Проверете връзката, свободното място и достъпа до папката. Опитайте отново.'],
+askAndroid:['Android will ask you to confirm installation.','Android ще поиска потвърждение за инсталиране.'],
+askWindows:['Vyperia will close and restart. Your settings will be kept.','Vyperia ще се рестартира. Настройките ще се запазят.'],
+needAccess:['Allow installation for Vyperia in Android settings, then return and tap Install.','Разрешете инсталирането от Vyperia в настройките на Android. Върнете се и натиснете „Инсталирай“.'],
+install:['Install','Инсталирай'],restart:['Install and restart','Инсталирай и рестартирай'],later:['Later','По-късно'],
+close:['Close','Затвори'],retry:['Try again','Опитай отново'],build:['Build','Компилация'],
+
 head:['Download from YouTube','Сваляне от YouTube'],sub:['Paste a link or share it from YouTube.','Поставете линк или го споделете от YouTube.'],
 link:['YouTube link','Линк от YouTube'],paste:['Paste','Постави'],all:['Download the whole playlist','Свали целия плейлист'],
 audio:['Audio','Аудио'],video:['Video','Видео'],format:['Format','Формат'],quality:['Quality','Качество'],
@@ -84,17 +104,25 @@ function options(id,values,value){
  $(id).replaceChildren(...values.map(([key,label])=>new Option(label,key)));
  if(values.some(([key])=>key===value))$(id).value=value;
 }
+let settings={mode:'audio',audio:['mp3','320'],video:['mp4','1080'],all:false};
+let writeQueue=Promise.resolve();
+function storePrefs(){
+ settings.mode=mode;
+ settings[mode]=[$('format').value,$('quality').value];
+ const prefs=JSON.parse(JSON.stringify(settings));
+ writeQueue=writeQueue.catch(()=>{}).then(()=>call('prefs',prefs));
+}
 function formats(keep){
  let audio=mode==='audio';
  for(let id of ['audio','video'])$(id).setAttribute('aria-pressed',mode===id);
  let list=audio?['MP3','M4A','AAC','OGG','OPUS','FLAC','WAV']:['MP4','WebM','MKV'];
- options('format',list.map(f=>[f.toLowerCase(),f]),keep?$('format').value:'');quality(keep);
+ options('format',list.map(f=>[f.toLowerCase(),f]),keep?$('format').value:settings[mode][0]);quality(keep);
 }
 function quality(keep){
  let fixed=['flac','wav'].includes($('format').value), audio=mode==='audio';
  let list=fixed?[['0',t('original')]]:audio?['320','256','192','128'].map(n=>[n,n+' kbps']):
  [['best',t('best')],...['2160','1440','1080','720','480','360'].map(n=>[n,'≤ '+n+'p'])];
- options('quality',list,keep?$('quality').value:audio?'320':'1080');
+ options('quality',list,keep?$('quality').value:settings[mode][1]);
  $('quality').disabled=fixed||busy;
  $('tip').textContent=t(!audio?'movie':fixed?'lossless':$('format').value==='mp3'?'car':'sound');
 }
@@ -112,7 +140,7 @@ function render(){
 function playlist(reset){
  let v=$('url').value,pure=/\/playlist\?|\/embed\/videoseries|\/watch\?list=[^&]+$/.test(v);
  $('playlist').hidden=!/[?&]list=/.test(v);$('all').disabled=pure||busy;
- if(reset||pure)$('all').checked=pure;
+ if(reset||pure)$('all').checked=pure||(!$('playlist').hidden&&settings.all);
 }
 function progress(d){
  last=d;$('progress').hidden=!d.state;if(!d.state)return;
@@ -134,13 +162,16 @@ async function poll(){
  if(d.url){link(d.url);progress({})}
  let changed=d.busy!==busy||d.folder!==folder||cookie!==d.cookie;
  busy=d.busy;folder=d.folder;cookie=d.cookie;custom=d.custom;if(changed)render();
+ if(d.update)updatePrompt(d.update);
  if(d.event&&JSON.stringify(d.event)!==JSON.stringify(last))progress(d.event);
  }finally{lock=false}
 }
 $('url').oninput=()=>playlist(true);
 $('lang').onclick=()=>{bg=1-bg;render();call('lang',{bg})};
-$('format').onchange=()=>quality(false);
-for(let id of ['audio','video'])$(id).onclick=()=>{if(mode!==id){mode=id;formats(false)}};
+$('format').onchange=()=>{quality(true);storePrefs()};
+$('quality').onchange=storePrefs;
+$('all').onchange=()=>{settings.all=$('all').checked;storePrefs()};
+for(let id of ['audio','video'])$(id).onclick=()=>{if(mode!==id){mode=id;formats(false);storePrefs()}};
 $('paste').onclick=async()=>link((await call('paste')).text||'');
 $('open').onclick=()=>call('open');$('choose').onclick=()=>call('choose');$('cookies').onclick=()=>call('cookies');
 $('save').onclick=async()=>{
@@ -151,8 +182,59 @@ $('save').onclick=async()=>{
  catch{busy=false;progress({state:'failed'});render()}
  await poll();
 };
+const dialog=$('updater');
+let updateState={},shown='',manual=false;
+function updatePrompt(d){
+ updateState=d;
+ const state=d.state;
+ if(!state||state==='idle')return;
+ const announce=state==='available'&&!busy&&shown!==d.digest;
+ if(!dialog.open&&!manual&&!announce)return;
+ if(announce)shown=d.digest;
+ if(!dialog.open)dialog.showModal();
+ manual=false;
+ const active=['checking','getting','installing'].includes(state);
+ const ok=$('updateOk'),later=$('updateLater'),bar=$('updateBar');
+ $('updateTitle').textContent=t(state);
+ const desc=d.tag?d.tag+' · '+t('build')+' '+d.build+' · '+(d.size/1048576).toFixed(1)+' MB':'';
+ $('updateText').textContent=state==='current'?'Vyperia yt-dlp 1.0 · '+t('build')+' 2':
+ state==='available'?desc:state==='getting'?(d.percent||0)+'%':
+ state==='ready'?t(d.permission?'needAccess':android?'askAndroid':'askWindows'):
+ state==='updateError'?t('retryHint'):'';
+ bar.hidden=!active;
+ if(state==='getting')bar.value=d.percent||0;else bar.removeAttribute('value');
+ ok.hidden=active||state==='current';
+ ok.disabled=state==='ready'&&busy;
+ ok.textContent=t(state==='available'?'save':state==='ready'?(android?'install':'restart'):'retry');
+ later.hidden=state==='installing';
+ later.textContent=t(state==='getting'?'stop':['available','ready'].includes(state)?'later':'close');
+}
+function askUpdate(){
+ if(['available','ready','getting','installing'].includes(updateState.state)){
+  manual=true;updatePrompt(updateState);return;
+ }
+ manual=true;updatePrompt({state:'checking'});call('checkUpdate');
+}
+$('checkUpdate').onclick=askUpdate;
+$('updateLater').onclick=()=>{
+ if(updateState.state==='getting')call('updateCancel');
+ dialog.close();
+};
+dialog.oncancel=e=>{if(updateState.state==='installing')e.preventDefault()};
+$('updateOk').onclick=()=>{
+ const action=updateState.state==='ready'?'updateInstall':updateState.state==='available'?'updateDownload':'checkUpdate';
+ $('updateOk').disabled=true;call(action);
+};
 async function init(){
- bg=(await call('init')).bg; render();await poll();setInterval(poll,400)
+ const init=await call('init');
+ bg=init.bg;
+ const pref=init.prefs||{};
+ for(const id of ['audio','video'])if(Array.isArray(pref[id])&&pref[id].length===2)settings[id]=pref[id];
+ settings.all=pref.all===true;
+ mode=pref.mode==='video'?'video':'audio';
+ $('url').value='';
+ formats(false);render();await poll();setInterval(poll,400);
+ call('autoCheck');
 }
 if(android)init();else window.addEventListener('pywebviewready',init);
 </script></body></html>

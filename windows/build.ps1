@@ -42,7 +42,12 @@ function Test-Standalone {
     Get-Content out.log,err.log
     if ($job.ExitCode -or !(Test-Path ui-pass)) { throw 'Window or icon check failed' }
 }
+$env:VYP_TEST_SETTINGS = "save"
 Test-Standalone
+Remove-Item ui-pass
+$env:VYP_TEST_SETTINGS = "restore"
+Test-Standalone
+Remove-Item Env:VYP_TEST_SETTINGS
 '{"url":"bad","format":"mp3","quality":"320"}' | Set-Content input.json -Encoding ascii
 $job = Start-Process -FilePath "$dir\Vyperia.exe" -ArgumentList '--worker' -RedirectStandardInput input.json -RedirectStandardOutput worker.log -RedirectStandardError errors.log -Wait -PassThru
 Get-Content worker.log,errors.log

@@ -292,6 +292,30 @@ if __name__ == "__main__":
                 ctypes.windll.user32.GetWindowThreadProcessId(wintypes.HWND(hwnd), ctypes.byref(pid))
                 assert pid.value == os.getpid() and Path(sys.executable).name == "Vyperia.exe"
                 print("Verified Vyperia.exe owns the UI, PID",pid.value,flush=True)
+                sys.path.insert(0,str(BASE/"yt-dlp"))
+                import yt_dlp, yt_dlp_ejs
+                print("Verified bundled engine", yt_dlp.version.__version__)
+                if os.environ.get("VYP_TEST_SETTINGS") == "save":
+                    window.evaluate_js("""(()=>{
+                      $('url').value='https://youtu.be/jNQXAC9IVRw';
+                      $('format').value='flac';$('format').onchange();
+                      $('video').click();$('quality').value='720';$('quality').onchange();
+                      $('lang').click();
+                    })()""")
+                    for _ in range(50):
+                        if SETTINGS.exists() and LANG.exists() and json.loads(SETTINGS.read_text()).get("video")==["mp4","720"]:
+                            break
+                        time.sleep(.1)
+                    assert "youtu" not in SETTINGS.read_text()
+                    print("Saved audio and video preferences without persisting URL")
+                if os.environ.get("VYP_TEST_SETTINGS") == "restore":
+                    values = window.evaluate_js("[$('url').value,$('format').value,$('quality').value,document.documentElement.lang]")
+                    assert values==["","mp4","720","bg"],values
+                    window.evaluate_js("$('audio').click()")
+                    assert window.evaluate_js("$('format').value")=="flac"
+                    window.evaluate_js("updatePrompt({state:'available',tag:'v1.0.0',build:3,size:12345,digest:'fake'})")
+                    assert window.evaluate_js("$('updater').open")
+                    print("Restored preferences, empty URL and Bulgarian update prompt verified")
                 Path("ui-pass").touch()
             finally:
                 window.destroy()
