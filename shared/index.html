@@ -47,7 +47,7 @@ footer{color:#94949e;font-size:12px}#title{overflow:hidden;text-overflow:ellipsi
 <div class="grid"><div><label for="format" data-t="format"></label><select id="format"></select></div>
 <div><label for="quality" data-t="quality"></label><select id="quality"></select></div></div>
 <p id="tip"></p></section>
-<div class="row" id="out"><div><div class="label" data-t="saveTo"></div><div id="folder"></div></div><button class="small" id="choose"></button></div>
+<div class="row" id="out"><div style="min-width:0"><div class="label" data-t="saveTo"></div><div id="folder"></div></div><button class="small" id="open" hidden></button><button class="small" id="choose"></button></div>
 <button id="save"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span></span></button>
 <div id="progress" hidden role="status"><div id="status"></div><div id="track"><div id="fill"></div></div><p id="title"></p></div>
 <details id="more"><summary data-t="help"></summary><p data-t="explain"></p><button id="cookies"></button></details>
@@ -61,11 +61,11 @@ audio:['Audio','Аудио'],video:['Video','Видео'],format:['Format','Фо
 car:['MP3 works well on USB drives for car stereos.','MP3 е подходящ за USB флашка за колата.'],
 lossless:['Larger file. Quality is limited by the source.','По-голям файл. Качеството зависи от оригинала.'],
 sound:['Audio only, without video.','Само звук, без видео.'],movie:['Video with sound. Quality depends on the source.','Видео със звук. Качеството зависи от оригинала.'],
-best:['Best available','Най-добро'],original:['Original rate','Оригинална'],saveTo:['Save to','Запази в'],choose:['Change','Промени'],open:['Open','Отвори'],
+best:['Best available','Най-добро'],original:['Original rate','Оригинална'],saveTo:['Save to','Запази в'],choose:['Change','Промени'],open:['Open','Отвори'],reset:['Default','По подразб.'],
 save:['Download','Свали'],stop:['Cancel','Отказ'],help:['Does YouTube require sign-in?','YouTube изисква вход?'],
 explain:['If needed, select your own YouTube cookies.txt in Netscape format. Only YouTube entries are used locally. Keep the file private. The selection clears when you close the app. Verification can still be required.','При нужда изберете собствен файл cookies.txt за YouTube във формат Netscape. Използват се само записи за YouTube на това устройство. Пазете файла в тайна. Изборът се изчиства при затваряне на приложението. Възможна е допълнителна проверка.'],
 cookies:['Select cookies.txt','Избери cookies.txt'],remove:['Forget selected file','Забрави избрания файл'],
-prepare:['Preparing…','Подготовка…'],download:['Downloading','Сваляне'],convert:['Converting','Преобразуване'],done:['Files saved','Запазени файлове'],
+prepare:['Preparing… This may take a minute.','Подготовка… Може да отнеме минута.'],download:['Downloading','Сваляне'],convert:['Converting','Преобразуване'],done:['Files saved','Запазени файлове'],
 cancel:['Cancelled','Отказано'],badlink:['Paste a YouTube video or playlist link.','Поставете линк към видео или плейлист от YouTube.'],
 badcookies:['No valid YouTube cookies found. Choose another file.','Няма валидни бисквитки за YouTube. Изберете друг файл.'],
 verify:['YouTube needs verification. Open YouTube to verify your account or select a fresh cookie file below.','YouTube изисква потвърждение. Потвърдете профила си в YouTube или изберете нов файл с бисквитки по-долу.'],
@@ -74,7 +74,7 @@ network:['Check your internet connection.','Проверете интернет 
 silent:['This file has no audio.','Този файл няма звук.'],codec:['Conversion failed. Try another format.','Неуспешно преобразуване. Опитайте друг формат.'],
 unavailable:['Video or quality unavailable. Try Best available.','Видеото или качеството не е налично. Опитайте „Най-добро“.'],failed:['Could not finish. Please try again.','Операцията е неуспешна. Опитайте отново.']
 };
-let bg=0,mode='audio',busy=false,folder='',cookie=false,last={},lock=false;
+let bg=0,mode='audio',busy=false,folder='',cookie=false,custom=false,last={},lock=false;
 const t=k=>(words[k]||words.failed)[bg];
 async function call(action,data={}){
  let msg=JSON.stringify({action,...data});
@@ -101,7 +101,8 @@ function quality(keep){
 function render(){
  document.documentElement.lang=bg?'bg':'en';
  document.querySelectorAll('[data-t]').forEach(n=>n.textContent=t(n.dataset.t));
- $('lang').textContent=bg?'English':'Български';$('choose').textContent=t(android?'open':'choose');
+ $('lang').textContent=bg?'English':'Български';$('choose').textContent=t(custom?'reset':'choose');
+ $('open').hidden=!android||custom;$('open').textContent=t('open');
  $('folder').textContent=folder;$('cookies').textContent=t(cookie?'remove':'cookies');
  $('save').lastElementChild.textContent=t(busy?'stop':'save');$('save').classList.toggle('stop',busy);
  $('save').firstElementChild.style.display=busy?"none":"";
@@ -130,10 +131,10 @@ async function poll(){
  if(lock)return;lock=true;
  try{
  let d=await call('status');
- if(d.url)link(d.url);
+ if(d.url){link(d.url);progress({})}
  let changed=d.busy!==busy||d.folder!==folder||cookie!==d.cookie;
- busy=d.busy;folder=d.folder;cookie=d.cookie;if(changed)render();
- if(d.event)progress(d.event);
+ busy=d.busy;folder=d.folder;cookie=d.cookie;custom=d.custom;if(changed)render();
+ if(d.event&&JSON.stringify(d.event)!==JSON.stringify(last))progress(d.event);
  }finally{lock=false}
 }
 $('url').oninput=()=>playlist(true);
@@ -141,7 +142,7 @@ $('lang').onclick=()=>{bg=1-bg;render();call('lang',{bg})};
 $('format').onchange=()=>quality(false);
 for(let id of ['audio','video'])$(id).onclick=()=>{if(mode!==id){mode=id;formats(false)}};
 $('paste').onclick=async()=>link((await call('paste')).text||'');
-$('choose').onclick=()=>call('choose');$('cookies').onclick=()=>call('cookies');
+$('open').onclick=()=>call('open');$('choose').onclick=()=>call('choose');$('cookies').onclick=()=>call('cookies');
 $('save').onclick=async()=>{
  if(busy){await call('cancel');return}
  if(!$('url').value.trim()){progress({state:'badlink'});$('url').focus();return}
