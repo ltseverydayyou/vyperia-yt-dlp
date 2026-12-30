@@ -148,20 +148,56 @@ class App:
 
 
 if __name__ == "__main__":
+    ctypes.OleDLL("shell32").SetCurrentProcessExplicitAppUserModelID("Vyperia.YtDlp")
     app = App()
     window = webview.create_window("Vyperia yt-dlp", html=(BASE/"index.html").read_text(encoding="utf-8"),
                                    width=640, height=830, min_size=(410, 550), js_api=app,
                                    background_color="#101012", text_select=True)
     window.events.closed += app._cancel
-    if "--check" in sys.argv:
+    verify = "--check" in sys.argv
+    if verify:
         def check():
             import time
-            for _ in range(45):
-                if window.evaluate_js("document.getElementById('folder')?.textContent"):
-                    (BASE/"ui-pass").touch()
-                    break
-                time.sleep(1)
-            window.destroy()
-        webview.start(check, gui="edgechromium")
-    else:
-        webview.start(gui="edgechromium")
+            try:
+                from System import IntPtr
+                from System.Drawing import Icon
+                from ctypes import wintypes
+
+                for _ in range(45):
+                    if window.evaluate_js("document.getElementById('folder')?.textContent"):
+                        break
+                    time.sleep(1)
+                else:
+                    raise RuntimeError("UI did not initialize")
+
+                def verify_icon(label, icon):
+                    bitmap = icon.ToBitmap()
+                    try:
+                        total = bitmap.Width * bitmap.Height
+                        red = 0
+                        for y in range(bitmap.Height):
+                            for x in range(bitmap.Width):
+                                pixel = bitmap.GetPixel(x, y)
+                                red += pixel.R > 185 and pixel.G < 85 and pixel.B < 105 and pixel.A > 180
+                        if red < total * 0.5:
+                            raise RuntimeError(f"{label} is missing the red Vyperia icon")
+                        print(f"{label}: {bitmap.Width}x{bitmap.Height} Vyperia icon verified")
+                    finally:
+                        bitmap.Dispose()
+                        icon.Dispose()
+
+                verify_icon("Launcher", Icon.ExtractAssociatedIcon(str(BASE.parent/"Vyperia.exe")))
+                send = ctypes.windll.user32.SendMessageW
+                send.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+                send.restype = ctypes.c_ssize_t
+                hwnd = window.native.Handle.ToInt64()
+                for size, name in enumerate(("Small window icon", "Large window icon")):
+                    handle = send(hwnd, 0x007F, size, 0)  # WM_GETICON
+                    if not handle:
+                        raise RuntimeError(f"Missing {name}")
+                    verify_icon(name, Icon.FromHandle(IntPtr(handle)))
+                (BASE/"ui-pass").touch()
+            finally:
+                window.destroy()
+
+    webview.start(check if verify else None, gui="edgechromium", icon=str(BASE/"Vyperia.ico"))

@@ -19,9 +19,11 @@ robocopy "$py\Lib" "$r\Lib" /E /NFL /NDL /NJH /NJS /XD site-packages test tests 
 if ($LASTEXITCODE -gt 7) { throw 'Copy failed' }
 python -m pip install --target "$r\Lib\site-packages" --no-compile "pywebview==6.2.1"
 if ($LASTEXITCODE) { throw 'Dependencies failed' }
-Copy-Item shared\worker.py,shared\index.html,windows\app.py $r
+Copy-Item shared\worker.py,shared\index.html,windows\app.py,windows\Vyperia.ico $r
+$html = [IO.File]::ReadAllText("$r\index.html").Replace('Vyperia yt-dlp &nbsp; 1.0</span>', 'Vyperia yt-dlp &nbsp; 1.0.1</span>')
+[IO.File]::WriteAllText("$r\index.html", $html)
 Copy-Item README.md $root
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe "/out:$root\Vyperia.exe" windows\Launcher.cs
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /win32icon:windows\Vyperia.ico "/out:$root\Vyperia.exe" windows\Launcher.cs
 if ($LASTEXITCODE) { throw 'Launcher failed' }
 $env:VYP_TOOLS = "$r\bin"
 & "$r\python.exe" -I tests\check.py
